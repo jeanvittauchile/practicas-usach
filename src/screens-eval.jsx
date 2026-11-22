@@ -509,6 +509,18 @@ function RubricaBatch({ evalId, ctx, onBack }) {
           }}>
             <I.x /> No entregados → mínimo
           </button>
+          <button className="btn btn-secondary"
+                  title="Asigna el nivel máximo en todos los criterios (nota 7,0) a los estudiantes que aún no tienen ningún criterio calificado"
+                  onClick={() => {
+            const sinNota = estudiantes.filter(est => !Object.keys(ctx.state.niveles[ev.id]?.[est.id] || {}).length);
+            if (!sinNota.length) { ctx.toast('Todos los estudiantes ya tienen calificación'); return; }
+            const lista = sinNota.map(e => '• ' + e.nombre).join('\n');
+            if (!window.confirm(`Se asignará el puntaje máximo (todo bien) a ${sinNota.length} estudiante${sinNota.length !== 1 ? 's' : ''} sin calificar:\n\n${lista}\n\n¿Continuar?`)) return;
+            ctx.marcarNoEntregado(ev.id, sinNota.map(e => e.id), 'max');
+            ctx.toast(`Puntaje máximo asignado a ${sinNota.length} estudiante${sinNota.length !== 1 ? 's' : ''}`);
+          }}>
+            <I.check /> Todo bien → máximo
+          </button>
           <button className="btn btn-primary" onClick={() => {
             ctx.toast('Notas guardadas y publicadas a estudiantes');
             if (actaRef.current) window.openPrintWindow(actaRef.current, `Acta de calificaciones — ${grupo.singular} ${ev.numero} — ${ev.titulo}`, true);
@@ -598,6 +610,12 @@ function RubricaBatch({ evalId, ctx, onBack }) {
                               title="No entregó: asignar el nivel mínimo en todos los criterios (nota 1,0)"
                               onClick={() => ctx.marcarNoEntregado(ev.id, [est.id])}>
                         NE
+                      </button>
+                      <button className="btn btn-ghost btn-sm"
+                              style={{ fontSize: 10, padding: '2px 6px', color: 'var(--teal-700)' }}
+                              title="Todo bien: asignar el nivel máximo en todos los criterios"
+                              onClick={() => ctx.marcarNoEntregado(ev.id, [est.id], 'max')}>
+                        OK
                       </button>
                     </div>
                   </td>

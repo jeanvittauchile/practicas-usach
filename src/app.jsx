@@ -116,6 +116,19 @@ function App() {
       else ns[evId][estId][crId] = key;
       return { ...s, niveles: ns };
     }),
+    // Trabajo no entregado: todos los criterios en el nivel de menor puntaje
+    // (calcNotaEvaluacion lo traduce a nota 1,0).
+    marcarNoEntregado: (evId, estIds) => setState(s => {
+      const ev = (s.evaluaciones || []).find(e => e.id === evId);
+      const set = window.USACH_CALC.nivelesSetForEval(ev);
+      if (!ev || !set.length) return s;
+      const min = set.reduce((a, n) => (n.pts < a.pts ? n : a), set[0]);
+      const ns = { ...s.niveles, [evId]: { ...(s.niveles[evId] || {}) } };
+      estIds.forEach(estId => {
+        ns[evId][estId] = Object.fromEntries(ev.criterios.map(cr => [cr.id, min.key]));
+      });
+      return { ...s, niveles: ns };
+    }),
     setAtraso: (evId, estId, dias) => setState(s => {
       const a = { ...s.atrasos };
       a[evId] = { ...(a[evId] || {}) };

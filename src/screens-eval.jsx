@@ -497,6 +497,18 @@ function RubricaBatch({ evalId, ctx, onBack }) {
           <button className="btn btn-secondary" onClick={() => ctx.clearEval(ev.id)}>
             Limpiar todo
           </button>
+          <button className="btn btn-secondary"
+                  title="Asigna el nivel mínimo en todos los criterios (nota 1,0) a los estudiantes que aún no tienen ningún criterio calificado"
+                  onClick={() => {
+            const sinNota = estudiantes.filter(est => !Object.keys(ctx.state.niveles[ev.id]?.[est.id] || {}).length);
+            if (!sinNota.length) { ctx.toast('Todos los estudiantes ya tienen calificación'); return; }
+            const lista = sinNota.map(e => '• ' + e.nombre).join('\n');
+            if (!window.confirm(`Se asignará el puntaje mínimo (nota 1,0) por trabajo no entregado a ${sinNota.length} estudiante${sinNota.length !== 1 ? 's' : ''} sin calificar:\n\n${lista}\n\n¿Continuar?`)) return;
+            ctx.marcarNoEntregado(ev.id, sinNota.map(e => e.id));
+            ctx.toast(`Puntaje mínimo asignado a ${sinNota.length} estudiante${sinNota.length !== 1 ? 's' : ''} sin entrega`);
+          }}>
+            <I.x /> No entregados → mínimo
+          </button>
           <button className="btn btn-primary" onClick={() => {
             ctx.toast('Notas guardadas y publicadas a estudiantes');
             if (actaRef.current) window.openPrintWindow(actaRef.current, `Acta de calificaciones — ${grupo.singular} ${ev.numero} — ${ev.titulo}`, true);
@@ -577,10 +589,16 @@ function RubricaBatch({ evalId, ctx, onBack }) {
                       <div className="avatar" style={{ width: 26, height: 26, fontSize: 10.5, background: 'linear-gradient(135deg, var(--teal-400), var(--orange-500))' }}>
                         {est.nombre.split(' ').slice(0,2).map(n => n[0]).join('')}
                       </div>
-                      <div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12.5 }}>{est.nombre}</div>
                         <div className="muted" style={{ fontSize: 10.5 }}>{est.rut}</div>
                       </div>
+                      <button className="btn btn-ghost btn-sm"
+                              style={{ fontSize: 10, padding: '2px 6px', color: 'var(--ink-500)' }}
+                              title="No entregó: asignar el nivel mínimo en todos los criterios (nota 1,0)"
+                              onClick={() => ctx.marcarNoEntregado(ev.id, [est.id])}>
+                        NE
+                      </button>
                     </div>
                   </td>
                   {ev.criterios.map(cr => {

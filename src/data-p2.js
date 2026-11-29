@@ -46,6 +46,7 @@
     }
     return o;
   }
+  const ESCALA_TUTOR = linScale(44); // Pauta del entrenador/a tutor/a · 11 indicadores × 4 pts
   const ESCALA_PORT = linScale(42); // 14 criterios (5 construcción/carga + 9 bitácora) × 3 pts
   const ESCALA_AUTOEVAL = EF([1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2,2.1,2.3,2.4,2.5,2.6,2.7,2.8,2.9,3,3.1,3.2,3.3,3.4,3.5,3.6,3.7,3.8,3.9,4,4.2,4.3,4.5,4.7,4.8,5,5.1,5.3,5.4,5.6,5.8,5.9,6.1,6.2,6.4,6.5,6.7,6.8,7]); // 0..48
   const ESCALA_TERRENO_PART = EF([1,1.2,1.3,1.5,1.6,1.8,1.9,2.1,2.3,2.4,2.6,2.7,2.9,3,3.2,3.3,3.5,3.7,3.8,4,4.2,4.4,4.7,4.9,5.1,5.4,5.6,5.8,6.1,6.3,6.5,6.8,7]); // 0..32
@@ -456,12 +457,33 @@
     return autoeval;
   }
 
+  function genTutor() {
+    const tutor = {};
+    ESTUDIANTES.forEach((est, idxEst) => {
+      tutor[est.id] = {};
+      if (idxEst >= 3) return;
+      const rng = R2((idxEst + 1) * 97 + 23);
+      TUTOR_DIMENSIONES.forEach(dim => dim.indicadores.forEach(ind => { tutor[est.id][ind.id] = NIVELES_AUTO[Math.min(rng(ind.id), 2)].key; }));
+    });
+    return tutor;
+  }
+
+  // Nota del tutor/a: pauta llenada en terreno (indicador por indicador). Si el
+  // estudiante solo tiene una nota registrada a mano (formato antiguo { nota }),
+  // se usa esa nota mientras no se complete ningún indicador de la pauta.
+  function notaTutorP2(estId, state) {
+    const t = state.tutor && state.tutor[estId];
+    const r = window.USACH_CALC.calcInstrumento(t, TUTOR_DIMENSIONES, NIVELES_AUTO, ESCALA_TUTOR);
+    if (r) return { nota: r.nota, parcial: r.parcial };
+    return (t && t.nota != null) ? { nota: t.nota, parcial: false } : { nota: null, parcial: true };
+  }
+
   function buildPracticaII() {
     const { niveles, atrasos } = genNiveles();
     const terreno = genTerreno();
     const proceso = genProceso();
     const autoeval = genAutoeval();
-    const tutor = { e1: { nota: 6.2 }, e2: { nota: 5.4 }, e3: { nota: 6.6 } };
+    const tutor = genTutor();
 
     return {
       meta: {
@@ -476,7 +498,7 @@
       NIVELES: { NIVELES_EBSD, NIVELES_APREC, NIVELES_AUTO, NIVELES_SUPERVISOR: NIVELES_AUTO },
       ESCALAS: {
         ESCALA_INFORME, ESCALA_MANUAL, ESCALA_PRESENT, ESCALA_PORT,
-        ESCALA_AUTOEVAL, ESCALA_TERRENO_PART, ESCALA_TERRENO_OBS, ESCALA_PROCESO,
+        ESCALA_AUTOEVAL, ESCALA_TERRENO_PART, ESCALA_TERRENO_OBS, ESCALA_PROCESO, ESCALA_TUTOR,
       },
       GRUPOS: [
         { id: 'entrega', label: 'Entregas', singular: 'Entrega', sigla: 'E', color: 'teal',
@@ -492,7 +514,7 @@
                     terrenoCriterios, notaTerrenoVisita, procesoDimensiones: PROCESO_DIMENSIONES, notaProceso,
                     nivelesKey: 'NIVELES_APREC', escalaProcesoKey: 'ESCALA_PROCESO' },
       AUTOEVAL: { dimensiones: AUTOEVAL_DIMENSIONES, nivelesKey: 'NIVELES_AUTO', escalaKey: 'ESCALA_AUTOEVAL', maxPuntos: 48 },
-      TUTOR: { dimensiones: TUTOR_DIMENSIONES, nivelesKey: 'NIVELES_AUTO', maxPuntos: 44 },
+      TUTOR: { dimensiones: TUTOR_DIMENSIONES, nivelesKey: 'NIVELES_AUTO', escalaKey: 'ESCALA_TUTOR', maxPuntos: 44 },
       ANEXOS_ADMIN,
       ESTUDIANTES, PROFESORES,
       NOTAS_COLUMNS: [
@@ -510,13 +532,10 @@
           const r = window.USACH_CALC.calcInstrumento(state.autoeval[estId], AUTOEVAL_DIMENSIONES, NIVELES_AUTO, ESCALA_AUTOEVAL);
           return r ? { nota: r.nota, parcial: r.parcial } : { nota: null, parcial: true };
         },
-        TUTOR: (estId, state) => {
-          const t = state.tutor && state.tutor[estId];
-          return (t && t.nota != null) ? { nota: t.nota, parcial: false } : { nota: null, parcial: true };
-        },
+        TUTOR: (estId, state) => notaTutorP2(estId, state),
       },
       // helpers expuestos para las pantallas P2
-      terrenoCriterios, notaTerrenoVisita, notaProceso, notaSupervisorP2, MODOS_TERRENO,
+      terrenoCriterios, notaTerrenoVisita, notaProceso, notaSupervisorP2, notaTutorP2, MODOS_TERRENO, TUTOR_DIMENSIONES,
       PROCESO_DIMENSIONES, AUTOEVAL_DIMENSIONES,
       initialState: (kind) => {
         if (kind === 'vacio') {

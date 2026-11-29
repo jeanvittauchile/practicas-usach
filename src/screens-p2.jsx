@@ -117,7 +117,7 @@ function SupervisorP2Screen({ ctx }) {
           <div className="tabs">
             <button className={tab === 'terreno' ? 'active' : ''} onClick={() => setTab('terreno')}>Visitas en terreno ({visitas.length})</button>
             <button className={tab === 'proceso' ? 'active' : ''} onClick={() => setTab('proceso')}>Evaluación de proceso</button>
-            <button className={tab === 'tutor' ? 'active' : ''} onClick={() => setTab('tutor')}>Nota del tutor (centro)</button>
+            <button className={tab === 'tutor' ? 'active' : ''} onClick={() => setTab('tutor')}>Eval. Entrenador/a Tutor/a</button>
           </div>
 
           {tab === 'terreno' && <TerrenoTab est={est} ctx={ctx} />}
@@ -341,41 +341,29 @@ function ProcesoTab({ est, ctx, onComment, onReport }) {
   );
 }
 
-// ─── Pestaña: Nota del tutor del centro ───────────────────────
+// ─── Pestaña: Evaluación del entrenador/a tutor/a (pauta en terreno) ───
+// Igual que en Práctica Profesional: el/la supervisor/a llena la pauta del
+// tutor/a indicador por indicador durante la visita al centro.
 function TutorTab({ est, ctx }) {
+  const D = window.USACH_DATA;
   const t = (ctx.state.tutor && ctx.state.tutor[est.id]) || null;
-  const [val, setVal] = useState(t?.nota != null ? String(t.nota) : '');
+  const pautaIniciada = D.TUTOR.dimensiones.some(d => d.indicadores.some(ind => t && t[ind.id]));
+  const notaAntigua = !pautaIniciada && t && t.nota != null ? t.nota : null;
 
   return (
-    <div className="card" style={{ padding: 24, maxWidth: 560 }}>
-      <h3 className="h3" style={{ marginTop: 0 }}>Evaluación del profesor/a tutor/a del centro</h3>
-      <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
-        El entrenador/a tutor/a del centro de práctica completa su propia pauta y entrega una nota.
-        Esta evaluación pondera el <strong>20%</strong> de la nota final del estudiante. Registra aquí la nota informada.
-      </p>
-      <button className="btn btn-secondary btn-sm" style={{ marginBottom: 4 }}
-              onClick={() => window.descargarPautaInstrumento({ cfg: window.USACH_DATA.TUTOR, niveles: window.USACH_DATA.NIVELES.NIVELES_AUTO, est, titulo: 'Pauta de Evaluación del Entrenador/a Tutor/a' })}>
-        <I.download size={14} /> Descargar pauta para el tutor/a
-      </button>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', marginTop: 16 }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <span className="muted" style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Nota (1,0 – 7,0)</span>
-          <input type="number" min={1} max={7} step={0.1} className="input" style={{ width: 120, fontSize: 18, fontWeight: 700, textAlign: 'center' }}
-                 value={val} onChange={e => setVal(e.target.value)} placeholder="—" />
-        </label>
-        <button className="btn btn-primary" onClick={() => {
-          const n = parseFloat(val);
-          if (val === '' || isNaN(n)) { ctx.setTutorNota(est.id, null); ctx.toast('Nota del tutor eliminada'); }
-          else { ctx.setTutorNota(est.id, Math.min(7, Math.max(1, Math.round(n * 10) / 10))); ctx.toast('Nota del tutor guardada'); }
-        }}>Guardar</button>
-        <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
-          <div className="muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Registrada</div>
-          <span className={`nota nota-lg ${notaClass(t?.nota)}`}>{formatNota(t?.nota)}</span>
+    <div className="col" style={{ gap: 12 }}>
+      {notaAntigua != null && (
+        <div style={{ padding: '10px 14px', background: 'var(--info-bg)', borderLeft: '3px solid var(--info)', borderRadius: 4, fontSize: 12.5, color: 'var(--ink-700)', display: 'flex', gap: 10, alignItems: 'center' }}>
+          <span style={{ flex: 1 }}>
+            Hay una nota del tutor/a registrada a mano: <strong>{formatNota(notaAntigua)}</strong>. Se usará hasta que completes la pauta de abajo.
+          </span>
+          <button className="btn btn-ghost btn-sm" onClick={() => { ctx.setTutorNota(est.id, null); ctx.toast('Nota manual del tutor eliminada'); }}>
+            Quitar nota manual
+          </button>
         </div>
-      </div>
-      <div style={{ marginTop: 18, padding: '10px 14px', background: 'var(--surface-2)', borderRadius: 8, fontSize: 12, color: 'var(--ink-600)', display: 'flex', gap: 8, alignItems: 'center' }}>
-        <I.archive size={14} /> Tutor del centro: <strong style={{ color: 'var(--ink-800)' }}>{est.tutorCentro}</strong> · {est.centro}
-      </div>
+      )}
+      <window.InstrumentoTabPI est={est} ctx={ctx} respKey="tutor" cfg={D.TUTOR} colors={AUTO_COLORS}
+                               titulo="Pauta del entrenador/a tutor/a del centro" pondera="20%" />
     </div>
   );
 }

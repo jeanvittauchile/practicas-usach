@@ -5,12 +5,14 @@ const D = window.USACH_DATA;
 const C = window.USACH_CALC;
 
 function openPrintWindow(contentEl, title, autoClose) {
-  const w = window.open('', '_blank', 'width=960,height=760');
-  if (!w) { alert('El navegador bloqueó la ventana emergente. Permite ventanas emergentes para este sitio y vuelve a intentarlo.'); return; }
   const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
     .map(function(el) { return el.outerHTML; }).join('\n');
   // <base> para que las hojas de estilo relativas carguen en la ventana nueva (Safari no hereda la URL del opener).
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><base href="' + location.href + '"><title>' + title + '</title>' + styles + '<style>body{background:#fff;margin:0;padding:0;}</style></head><body>' + contentEl.innerHTML + '</body></html>');
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><base href="' + location.href + '"><title>' + title + '</title>' + styles + '<style>body{background:#fff;margin:0;padding:0;}</style></head><body>' + contentEl.innerHTML + '</body></html>';
+  const w = window.open('', '_blank', 'width=960,height=760');
+  // Ventana emergente bloqueada: imprimir en un iframe oculto de esta misma página.
+  if (!w) { if (window.printInIframe) window.printInIframe(html); else alert('El navegador bloqueó la ventana emergente. Permite ventanas emergentes para este sitio y vuelve a intentarlo.'); return; }
+  w.document.write(html);
   w.document.close();
   // Safari (Mac) dispara afterprint apenas abre el diálogo: cerrar ahí borraba la ventana antes de guardar el PDF.
   const isSafari = /^((?!chrome|chromium|crios|fxios|android).)*safari/i.test(navigator.userAgent);

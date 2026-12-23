@@ -126,4 +126,31 @@
   }
 
   window.fitFirmaPrint = fitFirmaPrint;
+
+  // Imprime un documento HTML completo en un iframe oculto de la misma página.
+  // Se usa cuando el navegador bloquea la ventana emergente de impresión.
+  function printInIframe(html) {
+    const prev = document.getElementById('usach-print-frame');
+    if (prev) prev.remove();
+    const f = document.createElement('iframe');
+    f.id = 'usach-print-frame';
+    f.setAttribute('aria-hidden', 'true');
+    // Fuera de pantalla pero con tamaño real, para que el contenido se maquete igual que en la ventana.
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:960px;height:760px;border:0;';
+    document.body.appendChild(f);
+    const w = f.contentWindow;
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    let printed = false;
+    const doPrint = function () {
+      if (printed) return; printed = true;
+      try { fitFirmaPrint(w); } catch (e) {}
+      w.focus(); w.print();
+    };
+    f.addEventListener('load', function () { setTimeout(doPrint, 200); });
+    setTimeout(doPrint, 1500);
+  }
+
+  window.printInIframe = printInIframe;
 })();

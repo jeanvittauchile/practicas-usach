@@ -441,9 +441,39 @@ function InstrumentoTabPI({ est, ctx, respKey, cfg, colors, titulo, pondera, ref
         </table>
       </div>
 
+      {respKey === 'tutor' && <TutorComentarioCard est={est} ctx={ctx} />}
+
       {showReport && <InstrumentoReportModal est={est} ctx={ctx} respKey={respKey} cfg={cfg} niveles={niveles}
                                               titulo={titulo} pondera={pondera} resp={resp} r={r}
                                               onClose={() => setShowReport(false)} />}
+    </div>
+  );
+}
+
+// ─── Comentarios del entrenador/a tutor/a (se guardan en state.tutorComments) ───
+function TutorComentarioCard({ est, ctx }) {
+  const guardado = (ctx.state.tutorComments && ctx.state.tutorComments[est.id]) || '';
+  const [text, setText] = useState(guardado);
+  React.useEffect(() => { setText(guardado); }, [est.id, guardado]);
+  const cambiado = text !== guardado;
+  const guardar = () => {
+    if (!cambiado) return;
+    ctx.setSupervisorComment('tutorComments', est.id, text.trim());
+    ctx.toast('Comentario del tutor/a guardado');
+  };
+  return (
+    <div className="card" style={{ padding: '14px 18px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <h3 className="h3" style={{ margin: 0, fontSize: 14.5 }}>Comentarios del entrenador/a tutor/a</h3>
+        <span className="muted" style={{ fontSize: 12 }}>· se incluyen en el informe PDF y en el informe individual</span>
+      </div>
+      <textarea className="input" rows={4} style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit', fontSize: 13 }}
+                placeholder="Observaciones del tutor/a sobre el desempeño del estudiante en el centro…"
+                value={text} onChange={e => setText(e.target.value)} onBlur={guardar} />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+        {cambiado && <button className="btn btn-ghost btn-sm" onClick={() => setText(guardado)}>Descartar</button>}
+        <button className="btn btn-primary btn-sm" disabled={!cambiado} onClick={guardar}>Guardar comentario</button>
+      </div>
     </div>
   );
 }
@@ -537,6 +567,14 @@ function InstrumentoReportModal({ est, ctx, respKey, cfg, niveles, titulo, ponde
                 </div>
               </div>
             </SectionPdf>
+
+            {respKey === 'tutor' && (
+              <SectionPdf title="Comentarios del entrenador/a tutor/a" accent="teal">
+                <div style={{ padding: 14, border: '1px solid var(--border)', borderRadius: 6, fontSize: 12, lineHeight: 1.55, minHeight: 60, background: 'var(--bg)', whiteSpace: 'pre-wrap' }}>
+                  {(ctx.state.tutorComments && ctx.state.tutorComments[est.id]) || <span className="muted" style={{ fontStyle: 'italic' }}>Sin comentarios registrados.</span>}
+                </div>
+              </SectionPdf>
+            )}
 
             <div className="firma-bloque" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 30, marginTop: 40, fontSize: 10.5, color: 'var(--ink-600)' }}>
               <div style={{ borderTop: '1px solid var(--ink-700)', paddingTop: 6, textAlign: 'center' }}>
@@ -651,4 +689,4 @@ function descargarPautaInstrumento({ cfg, niveles, est, titulo }) {
   setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
 }
 
-Object.assign(window, { SupervisorPIScreen, TerrenoTabPI, VisitaCardPI, InstrumentoTabPI, InstrumentoReportModal, PiAvatar, PiField, APREC_COLORS_PI, FREC_COLORS_PI, AREA_TAG, descargarPautaInstrumento });
+Object.assign(window, { SupervisorPIScreen, TerrenoTabPI, VisitaCardPI, InstrumentoTabPI, InstrumentoReportModal, TutorComentarioCard, PiAvatar, PiField, APREC_COLORS_PI, FREC_COLORS_PI, AREA_TAG, descargarPautaInstrumento });

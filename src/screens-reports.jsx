@@ -498,6 +498,13 @@ function StudentReportModal({ est, ctx, onClose }) {
                   resp={(ctx.state.tutor && ctx.state.tutor[est.id]) || null}
                   notaOverride={tutorResolver} />
               )}
+              {tutorCfg && (
+                <SectionPdf title="Comentarios del profesor/a tutor/a" accent="teal">
+                  <div style={{ padding: 14, border: '1px solid var(--border)', borderRadius: 6, fontSize: 12, lineHeight: 1.55, minHeight: 60, background: 'var(--bg)', whiteSpace: 'pre-wrap' }}>
+                    {(ctx.state.tutorComments && ctx.state.tutorComments[est.id]) || <span className="muted" style={{ fontStyle: 'italic' }}>Sin comentarios registrados.</span>}
+                  </div>
+                </SectionPdf>
+              )}
             </div>
           )}
 

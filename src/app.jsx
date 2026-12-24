@@ -269,10 +269,11 @@ function App() {
       const semestral = { ...(s.semestral || {}) }; delete semestral[id];
       const tutor = { ...(s.tutor || {}) }; delete tutor[id];
       const supervisorComments = { ...s.supervisorComments }; delete supervisorComments[id];
+      const tutorComments = { ...(s.tutorComments || {}) }; delete tutorComments[id];
       return {
         ...s,
         estudiantes: (s.estudiantes || []).filter(e => e.id !== id),
-        niveles, atrasos, supervisor, autoeval, semestral, tutor, supervisorComments,
+        niveles, atrasos, supervisor, autoeval, semestral, tutor, supervisorComments, tutorComments,
       };
     }),
     setSupervisorComment: (key, estId, text) => setState(s => ({

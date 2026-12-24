@@ -282,6 +282,25 @@ function StudentReportModal({ est, ctx, onClose }) {
   const bodyRef = React.useRef(null);
   const title = 'Informe individual — ' + est.nombre;
 
+  // Instrumentos de proceso: evaluación de proceso (P2) y pauta del tutor/a del centro.
+  const procCfg = D.SUPERVISOR && D.SUPERVISOR.procesoDimensiones ? {
+    dimensiones: D.SUPERVISOR.procesoDimensiones,
+    niveles: (D.NIVELES || {})[D.SUPERVISOR.nivelesKey] || [],
+    escala: (D.ESCALAS || {})[D.SUPERVISOR.escalaProcesoKey],
+  } : null;
+  const tutorBase = D.tutorCfgFor ? D.tutorCfgFor(est) : D.TUTOR;
+  const tutorCfg = tutorBase && tutorBase.dimensiones ? {
+    dimensiones: tutorBase.dimensiones,
+    niveles: (D.NIVELES || {})[tutorBase.nivelesKey] || [],
+    escala: (D.ESCALAS || {})[tutorBase.escalaKey],
+    maxPuntos: tutorBase.maxPuntos,
+  } : null;
+  const tutorResolver = (D.RESOLVERS || {}).TUTOR ? D.RESOLVERS.TUTOR(est.id, ctx.state) : null;
+  const tutorPond = Dr.PONDERACIONES.find(p => p.resolver === 'TUTOR');
+  const supPond = Dr.PONDERACIONES.find(p => p.resolver === 'SUP');
+  const hayPaginaInstrumentos = !!(procCfg || tutorCfg);
+  const totalPaginas = evaluaciones.length + 2 + (hayPaginaInstrumentos ? 1 : 0);
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" style={{ maxWidth: 1000, maxHeight: '94vh' }} onClick={e => e.stopPropagation()}>
@@ -454,12 +473,33 @@ function StudentReportModal({ est, ctx, onClose }) {
 
                 {idx === evaluaciones.length - 1 && (
                   <div style={{ marginTop: 32, paddingTop: 16, borderTop: '1px solid var(--border)', fontSize: 10.5, color: 'var(--ink-500)' }}>
-                    Página {idx + 2} de {evaluaciones.length + 2}
+                    Página {idx + 2} de {totalPaginas}
                   </div>
                 )}
               </div>
             );
           })}
+
+          {/* Evaluación de proceso + Evaluación del profesor/a tutor/a */}
+          {hayPaginaInstrumentos && (
+            <div className="pdf-page">
+              {procCfg && (
+                <InstrumentoDetallePdf
+                  title="Evaluación de proceso"
+                  subtitle={'Instrumento del profesor/a supervisor/a · se promedia con las visitas en terreno' + (supPond ? ' (' + Math.round(supPond.peso * 100) + '%)' : '')}
+                  cfg={procCfg}
+                  resp={(ctx.state.proceso && ctx.state.proceso[est.id]) || null} />
+              )}
+              {tutorCfg && (
+                <InstrumentoDetallePdf
+                  title="Evaluación del profesor/a tutor/a"
+                  subtitle={'Pauta del entrenador/a tutor/a del centro' + (est.tutorCentro ? ' · ' + est.tutorCentro : '') + (tutorPond ? ' · pondera ' + Math.round(tutorPond.peso * 100) + '%' : '')}
+                  cfg={tutorCfg}
+                  resp={(ctx.state.tutor && ctx.state.tutor[est.id]) || null}
+                  notaOverride={tutorResolver} />
+              )}
+            </div>
+          )}
 
           {/* Eval. Supervisor + Autoevaluación + Comentarios */}
           <div className="pdf-page">
@@ -622,6 +662,55 @@ function StudentReportModal({ est, ctx, onClose }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// Detalle por indicador de un instrumento (proceso / tutor) para el informe individual.
+// notaOverride: resultado del resolver ({nota, parcial}); cubre la nota del tutor/a
+// registrada a mano (formato antiguo) cuando no hay pauta completada.
+function InstrumentoDetallePdf({ title, subtitle, cfg, resp, notaOverride }) {
+  const r = resp ? Cr.calcInstrumento(resp, cfg.dimensiones, cfg.niveles, cfg.escala) : null;
+  const totalInd = cfg.dimensiones.reduce((a, d) => a + d.indicadores.length, 0);
+  const maxPts = cfg.maxPuntos || totalInd * ((cfg.niveles[0] || {}).pts || 0);
+  const nota = notaOverride ? (notaOverride.parcial ? null : notaOverride.nota) : (r && !r.parcial ? r.nota : null);
+  const soloNotaManual = !r && notaOverride && notaOverride.nota != null;
+  return (
+    <SectionPdf title={title} accent="teal">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12, padding: 12, background: 'var(--surface-1)', borderRadius: 8 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 11, color: 'var(--ink-500)' }}>{subtitle}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-700)', marginTop: 2 }} className="tnum">
+            {r ? `Puntaje ${r.puntos} / ${maxPts} · ${r.count}/${totalInd} indicadores` : soloNotaManual ? 'Nota registrada sin pauta detallada' : 'Sin evaluación registrada'}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--ink-500)' }}>Nota</div>
+          <div className={`nota nota-lg ${notaClass(nota)}`}>{formatNota(nota)}</div>
+        </div>
+      </div>
+      {r && (
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10.5 }}>
+          <tbody>
+            {cfg.dimensiones.map(dim => (
+              <React.Fragment key={dim.id}>
+                <tr><td colSpan={2} style={{ padding: '7px 0 3px', fontWeight: 700, color: 'var(--teal-700)', fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{dim.label}</td></tr>
+                {dim.indicadores.map(ind => {
+                  const ni = cfg.niveles.find(n => n.key === resp[ind.id]);
+                  return (
+                    <tr key={ind.id} style={{ borderBottom: '1px dashed var(--border)' }}>
+                      <td style={{ padding: '4px 0 4px 14px' }}>{ind.texto}</td>
+                      <td style={{ padding: '4px 0', textAlign: 'right', width: 150, whiteSpace: 'nowrap' }}>
+                        {ni ? <span style={{ fontWeight: 600, fontSize: 10, padding: '1px 8px', borderRadius: 999, background: 'var(--surface-1)', color: 'var(--ink-800)' }}>{ni.label} · {ni.pts}</span> : <span className="muted">—</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </SectionPdf>
   );
 }
 
